@@ -1,0 +1,27 @@
+<div class="prog-row surface-flush p-4 space-y-3">
+  <div class="grid gap-3" style="grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));">
+    <label class="block">
+      <span class="label-mono">Code</span>
+      <input type="text" name="prog_code" value="<%= p.code %>" class="input input-mono mt-1" placeholder="6MBSR">
+    </label>
+    <label class="block">
+      <span class="label-mono">Display name</span>
+      <input type="text" name="prog_name" value="<%= p.name %>" class="input mt-1" placeholder="6-Month BSR">
+    </label>
+    <label class="block">
+      <span class="label-mono">Total days <span class="opacity-60">(blank = global)</span></span>
+      <input type="number" min="1" name="prog_total_days" value="<%= p.total_days %>" class="input input-mono mt-1 tabular-nums" placeholder="global">
+    </label>
+  </div>
+  <label class="block">
+    <span class="label-mono">Welcome message <span class="opacity-60">(blank = no welcome sent)</span></span>
+    <textarea name="prog_welcome" rows="3" class="textarea mt-1" placeholder="Welcome, {{first_name}}!"><%= p.welcome %></textarea>
+  </label>
+  <label class="block">
+    <span class="label-mono">AI program context <span class="opacity-60">(blank = global Program context)</span></span>
+    <textarea name="prog_context" rows="3" class="textarea mt-1"><%= p.context %></textarea>
+  </label>
+  <div class="flex justify-end">
+    <button type="button" class="btn btn-danger btn-sm" onclick="this.closest('.prog-row').remove()">Remove</button>
+  </div>
+</div>

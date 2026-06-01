@@ -1,0 +1,219 @@
+<% const fullName = [contact.first_name, contact.last_name].filter(Boolean).join(' '); %>
+<%- include('partials/header', { active: 'contacts', title: (fullName || contact.phone) + ' · coach' }) %>
+
+<div class="mb-3">
+  <a href="/app/contacts" class="font-mono text-xs text-ink-500 hover:text-ink-900 inline-flex items-center gap-1">
+    <span>←</span> all participants
+  </a>
+</div>
+
+<div class="surface px-6 py-6 mb-5">
+  <div class="flex flex-wrap items-center gap-3 mb-3">
+    <span class="pill pill-<%= contact.status %>"><%= contact.status.replace('_', ' ') %></span>
+    <span class="label-mono">
+      day <%= contact.day_in_program %> of <%= schedule.totalDays %>
+      <% if (contact.day_in_program >= schedule.firstDay) { %>
+        · week <%= Math.floor((contact.day_in_program - schedule.firstDay) / schedule.intervalDays) + 1 %>
+      <% } %>
+    </span>
+  </div>
+  <h1 class="h-page leading-none">
+    <%= fullName || contact.phone %>
+  </h1>
+  <% if (fullName) { %>
+    <p class="font-mono text-sm text-ink-500 mt-2"><%= contact.phone %></p>
+  <% } %>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+  <!-- Conversation column -->
+  <section class="lg:col-span-2 min-w-0 space-y-5">
+    <div class="surface px-5 sm:px-6 py-5">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="h-section">Conversation</h2>
+        <span class="htmx-indicator label-mono">refreshing…</span>
+      </div>
+
+      <div
+        id="conversation"
+        hx-get="/app/contacts/<%= encodeURIComponent(contact.id) %>/messages"
+        hx-trigger="every 5s"
+        hx-swap="innerHTML"
+        class="min-h-[200px]">
+        <%- include('fragments/conversation', { messages }) %>
+      </div>
+    </div>
+
+    <% if (contact.status === 'active') { %>
+    <div class="surface px-5 sm:px-6 py-5">
+      <p class="label-mono mb-3">Send as coach</p>
+      <form
+        hx-post="/app/contacts/<%= encodeURIComponent(contact.id) %>/messages"
+        hx-target="#conversation"
+        hx-swap="innerHTML"
+        hx-on::after-request="document.getElementById('composer').value=''"
+        class="space-y-3">
+        <textarea
+          id="composer" name="body" rows="3" required
+          placeholder="write a message…"
+          class="textarea"></textarea>
+        <div class="flex items-center justify-between flex-wrap gap-2">
+          <button
+            type="button"
+            hx-post="/app/contacts/<%= encodeURIComponent(contact.id) %>/preview"
+            hx-target="#preview"
+            hx-swap="innerHTML"
+            class="btn btn-ghost btn-sm">
+            ✦ Preview AI reply
+          </button>
+          <button type="submit" class="btn btn-primary">
+            Send
+          </button>
+        </div>
+      </form>
+      <div id="preview"></div>
+    </div>
+    <% } else { %>
+    <div class="surface px-5 sm:px-6 py-4">
+      <p class="text-sm text-ink-500">
+        Composer disabled — participant is <span class="font-medium text-ink-700"><%= contact.status %></span>. Resume them in the sidebar to send messages.
+      </p>
+    </div>
+    <% } %>
+
+    <!-- Simulator: generate / send a check-in for any week, out-of-band -->
+    <div class="surface px-5 sm:px-6 py-5">
+      <p class="label-mono mb-2">Simulate scheduled check-in</p>
+      <p class="text-xs text-ink-500 mb-4 leading-relaxed">
+        Generate the AI's week-N check-in for inspection. Sending is out-of-band — it does not count as the real scheduled send, so the cron will still deliver the real week N on its scheduled day.
+      </p>
+      <form
+        class="flex flex-wrap items-end gap-2"
+        onsubmit="return false;">
+        <label class="flex flex-col">
+          <span class="label-mono mb-1">Week</span>
+          <input
+            type="number" name="week" min="1" max="<%= schedule.lastWeek %>" value="1" required
+            id="sim-week"
+            class="input input-mono w-24 tabular-nums">
+        </label>
+        <button
+          type="button"
+          hx-post="/app/contacts/<%= encodeURIComponent(contact.id) %>/simulate-checkin/preview"
+          hx-include="#sim-week"
+          hx-target="#preview"
+          hx-swap="innerHTML"
+          class="btn btn-secondary">
+          ✦ Preview
+        </button>
+        <button
+          type="button"
+          hx-post="/app/contacts/<%= encodeURIComponent(contact.id) %>/simulate-checkin/send"
+          hx-include="#sim-week"
+          hx-target="#conversation"
+          hx-swap="innerHTML"
+          hx-confirm="Send a simulated check-in to this participant right now? They will receive a real SMS. This send is out-of-band — it does not affect the real schedule."
+          class="btn btn-primary">
+          Send now
+        </button>
+        <span class="label-mono self-center ml-1">range 1–<%= schedule.lastWeek %></span>
+      </form>
+    </div>
+  </section>
+
+  <!-- Sidebar -->
+  <aside class="space-y-5 text-sm">
+    <div class="surface px-5 py-5">
+      <p class="label-mono mb-3">Status</p>
+      <div class="grid grid-cols-2 gap-2">
+        <% const actions = [
+          { v: 'active',    label: 'Active',    show: contact.status !== 'active' },
+          { v: 'paused',    label: 'Pause',     show: contact.status === 'active' },
+          { v: 'opted_out', label: 'Opt out',   show: contact.status !== 'opted_out' },
+          { v: 'completed', label: 'Complete',  show: contact.status !== 'completed' }
+        ]; %>
+        <% actions.filter(a => a.show).forEach(a => { %>
+          <button
+            hx-post="/app/contacts/<%= encodeURIComponent(contact.id) %>/status"
+            hx-vals='<%= JSON.stringify({ status: a.v }) %>'
+            hx-swap="none"
+            hx-on::after-request="if(event.detail.successful) location.reload(); else alert('Status update failed: ' + event.detail.xhr.status)"
+            class="btn btn-secondary btn-sm">
+            <%= a.label %>
+          </button>
+        <% }) %>
+      </div>
+      <% if (contact.status === 'paused') { %>
+        <button
+          hx-post="/app/contacts/<%= encodeURIComponent(contact.id) %>/resolve"
+          hx-confirm="Mark this participant's situation as resolved out-of-band? The AI will resume coaching with a fresh slate — it will not see messages before this point."
+          hx-swap="none"
+          hx-on::after-request="if(event.detail.successful) location.reload(); else alert('Resolve failed: ' + event.detail.xhr.status)"
+          class="btn btn-primary w-full mt-3">
+          ✓ Mark resolved &amp; resume
+        </button>
+        <p class="mt-2 text-[11px] text-ink-500 leading-relaxed">
+          Use when you handled this offline (phone call, etc.). Inserts a divider in the conversation and clears the AI's view of prior messages.
+        </p>
+      <% } %>
+    </div>
+
+    <div class="surface px-5 py-5">
+      <p class="label-mono mb-3">Edit</p>
+      <form
+        hx-post="/app/contacts/<%= encodeURIComponent(contact.id) %>/edit"
+        hx-swap="none"
+        hx-on::after-request="location.reload()"
+        class="space-y-3">
+        <label class="block">
+          <span class="label-mono">First name</span>
+          <input type="text" name="first_name" value="<%= contact.first_name || '' %>" class="input mt-1">
+        </label>
+        <label class="block">
+          <span class="label-mono">Last name</span>
+          <input type="text" name="last_name" value="<%= contact.last_name || '' %>" class="input mt-1">
+        </label>
+        <label class="block">
+          <span class="label-mono">Email <span class="opacity-60">(EHR lookup)</span></span>
+          <input type="email" name="email" value="<%= contact.email || '' %>" class="input input-mono mt-1">
+        </label>
+        <label class="block">
+          <span class="label-mono">Program</span>
+          <select name="program" class="input input-mono mt-1">
+            <option value="" <%= !contact.program ? 'selected' : '' %>>—</option>
+            <% (programs || []).forEach(p => { %>
+              <option value="<%= p.code %>" <%= contact.program === p.code ? 'selected' : '' %>><%= p.code %><%= p.name ? ' — ' + p.name : '' %></option>
+            <% }) %>
+            <% if (contact.program && !(programs || []).some(p => p.code === contact.program)) { %>
+              <option value="<%= contact.program %>" selected><%= contact.program %> — (not in settings)</option>
+            <% } %>
+          </select>
+        </label>
+        <label class="block">
+          <span class="label-mono">Start date</span>
+          <input type="date" name="start_date" value="<%= contact.start_date %>" class="input input-mono mt-1">
+        </label>
+        <button class="btn btn-primary w-full">
+          Save
+        </button>
+      </form>
+    </div>
+
+    <div class="surface px-5 py-5">
+      <p class="label-mono mb-3">Details</p>
+      <dl class="space-y-2 font-mono text-[11px]">
+        <div class="flex justify-between gap-2"><dt class="text-ink-500 shrink-0">GHL id</dt><dd class="text-ink-700 truncate"><%= contact.id %></dd></div>
+        <% if (contact.program) { %>
+          <div class="flex justify-between gap-2"><dt class="text-ink-500 shrink-0">program</dt><dd class="text-ink-700 truncate"><%= contact.program %></dd></div>
+        <% } %>
+        <% if (contact.email) { %>
+          <div class="flex justify-between gap-2"><dt class="text-ink-500 shrink-0">email</dt><dd class="text-ink-700 truncate"><%= contact.email %></dd></div>
+        <% } %>
+        <div class="flex justify-between"><dt class="text-ink-500">enrolled</dt><dd class="text-ink-700"><%= contact.created_at_short %></dd></div>
+        <div class="flex justify-between"><dt class="text-ink-500">messages</dt><dd class="text-ink-700"><%= messageCount %></dd></div>
+      </dl>
+    </div>
+  </aside>
+</div>
+
+<%- include('partials/footer') %>

@@ -1,0 +1,164 @@
+<%- include('partials/header', { active: 'settings', title: 'Settings · coach' }) %>
+
+<div class="mb-7">
+  <p class="eyebrow mb-2">Configuration</p>
+  <h1 class="h-page">Settings</h1>
+  <p class="text-ink-600 mt-3 max-w-3xl text-sm leading-relaxed">
+    Every knob that used to live in environment variables. Changes take effect within ~30 seconds across the app — no redeploy.
+  </p>
+</div>
+
+<% if (saved) { %>
+  <div class="surface mb-5 px-4 py-3 font-mono text-xs text-moss-900 border-moss-700/30">✓ Saved.</div>
+<% } %>
+<% if (error) { %>
+  <div class="surface mb-5 px-4 py-3 font-mono text-xs text-rust-600 border-rust-600/30">✗ <%= error %></div>
+<% } %>
+
+<form method="post" action="/app/settings" class="lg:grid lg:gap-6 lg:[grid-template-columns:220px_minmax(0,1fr)]">
+
+  <!-- Group nav: sticky sidebar on lg+, horizontal scroll on small -->
+  <aside class="mb-5 lg:mb-0 lg:sticky lg:top-24 lg:self-start">
+    <div class="surface p-3">
+      <p class="label-mono px-2 mb-2">Sections</p>
+      <nav class="flex lg:flex-col gap-0.5 overflow-x-auto">
+        <% Object.keys(groups).forEach(g => { %>
+          <a href="#group-<%= g.toLowerCase().replace(/[^a-z0-9]+/g, '-') %>"
+             class="nav-pill whitespace-nowrap text-xs flex items-center justify-between gap-2">
+            <span><%= g %></span>
+            <span class="text-ink-400 font-mono text-[10px]"><%= groups[g].length %></span>
+          </a>
+        <% }) %>
+      </nav>
+    </div>
+  </aside>
+
+  <!-- Main column -->
+  <div class="space-y-5 min-w-0">
+    <% Object.keys(groups).forEach((groupName) => {
+         const slug = groupName.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    %>
+      <section id="group-<%= slug %>" class="surface px-5 sm:px-6 py-5 scroll-mt-24">
+        <div class="flex items-baseline justify-between mb-5 pb-3 border-b border-ink-100/70">
+          <h2 class="h-section"><%= groupName %></h2>
+          <p class="label-mono">
+            <%= groups[groupName].length %> setting<%= groups[groupName].length === 1 ? '' : 's' %>
+          </p>
+        </div>
+
+        <div class="grid gap-5" style="grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));">
+          <% groups[groupName].forEach(spec => {
+               const value = values[spec.key];
+               const id = 'f_' + spec.key;
+               const isWide = spec.type === 'textarea-lg' || spec.type === 'textarea' || spec.type === 'programs';
+          %>
+            <div class="<%= isWide ? 'col-span-full' : '' %>">
+              <div class="flex items-baseline justify-between mb-1.5 gap-4">
+                <label for="<%= id %>" class="font-medium text-ink-900 text-sm"><%= spec.label %></label>
+                <div class="flex items-baseline gap-3 shrink-0">
+                  <code class="font-mono text-[10px] text-ink-400"><%= spec.key %></code>
+                  <button
+                    type="submit"
+                    formaction="/app/settings/<%= spec.key %>/reset"
+                    formmethod="post"
+                    class="font-mono text-[10px] uppercase tracking-widest text-ink-400 hover:text-rust-600 transition-colors"
+                    onclick="return confirm('Reset <%= spec.key %> to default?')">
+                    reset
+                  </button>
+                </div>
+              </div>
+
+              <% if (spec.help) { %>
+                <p class="text-xs text-ink-500 mb-2 leading-relaxed"><%= spec.help %></p>
+              <% } %>
+
+              <% if (spec.type === 'textarea-lg') { %>
+                <textarea id="<%= id %>" name="<%= spec.key %>" rows="18" class="textarea input-mono"><%= value %></textarea>
+              <% } else if (spec.type === 'textarea') { %>
+                <textarea id="<%= id %>" name="<%= spec.key %>" rows="4" class="textarea"><%= value %></textarea>
+              <% } else if (spec.type === 'number') { %>
+                <input id="<%= id %>" name="<%= spec.key %>" type="number" value="<%= value %>" class="input input-mono w-40 tabular-nums">
+              <% } else if (spec.type === 'bool') { %>
+                <label class="inline-flex items-center gap-2 cursor-pointer">
+                  <input id="<%= id %>" name="<%= spec.key %>" type="checkbox" <%= value ? 'checked' : '' %>
+                    class="h-4 w-4 rounded border-ink-200 text-moss-700 focus:ring-2 focus:ring-moss-700/30">
+                  <span class="text-sm text-ink-700"><%= value ? 'On' : 'Off' %></span>
+                </label>
+              <% } else if (spec.type === 'select') { %>
+                <select id="<%= id %>" name="<%= spec.key %>" class="input">
+                  <% (spec.options || []).forEach(opt => { %>
+                    <option value="<%= opt.value %>" <%= value === opt.value ? 'selected' : '' %>><%= opt.label %></option>
+                  <% }) %>
+                </select>
+              <% } else if (spec.type === 'list') { %>
+                <input
+                  id="<%= id %>" name="<%= spec.key %>" type="text"
+                  value="<%= Array.isArray(value) ? value.join(', ') : (value || '') %>"
+                  class="input input-mono">
+                <p class="text-[10px] text-ink-400 mt-1 font-mono">comma-separated</p>
+              <% } else if (spec.type === 'cron') { %>
+                <input id="<%= id %>" name="<%= spec.key %>" type="text" value="<%= value || '' %>" class="input input-mono" data-cron-input>
+                <p class="text-xs mt-1.5 text-ink-500" data-cron-human aria-live="polite"></p>
+                <script src="https://cdn.jsdelivr.net/npm/cronstrue@2/dist/cronstrue.min.js"></script>
+                <script>
+                  document.addEventListener('DOMContentLoaded', function () {
+                    var input = document.querySelector('[data-cron-input]');
+                    var out = document.querySelector('[data-cron-human]');
+                    var tz = document.getElementById('f_schedule_timezone');
+                    if (!input || !out) return;
+                    function render() {
+                      var expr = (input.value || '').trim();
+                      var zone = tz ? tz.value : '';
+                      if (!expr || expr.toLowerCase() === 'off') {
+                        out.textContent = '⏸ In-process scheduler is off — using an external scheduler.';
+                        return;
+                      }
+                      try {
+                        var human = window.cronstrue ? cronstrue.toString(expr, { verbose: false }) : expr;
+                        out.textContent = '✓ ' + human + (zone ? ' · ' + zone : '');
+                      } catch (e) {
+                        out.textContent = '⚠ Not a valid cron expression.';
+                      }
+                    }
+                    input.addEventListener('input', render);
+                    if (tz) tz.addEventListener('change', render);
+                    render();
+                  });
+                </script>
+              <% } else if (spec.type === 'programs') { %>
+                <div id="programs-list" class="space-y-3">
+                  <% (Array.isArray(value) ? value : []).forEach(p => { %>
+                    <%- include('partials/program_row', { p }) %>
+                  <% }) %>
+                </div>
+                <div class="mt-3">
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="addProgramRow()">+ Add program</button>
+                </div>
+                <template id="programs-row-template"><%- include('partials/program_row', { p: { code: '', name: '', total_days: '', welcome: '', context: '' } }) %></template>
+                <script>
+                  function addProgramRow() {
+                    var tpl = document.getElementById('programs-row-template');
+                    document.getElementById('programs-list').appendChild(tpl.content.cloneNode(true));
+                  }
+                </script>
+              <% } else { %>
+                <input id="<%= id %>" name="<%= spec.key %>" type="text" value="<%= value || '' %>" class="input">
+              <% } %>
+            </div>
+          <% }) %>
+        </div>
+      </section>
+    <% }) %>
+
+    <div class="sticky bottom-3 z-10">
+      <div class="surface-elevated flex items-center justify-between px-5 py-3 gap-4 flex-wrap">
+        <p class="font-mono text-xs text-ink-500">Changes propagate in ≤30s. Cron expression restarts immediately.</p>
+        <button type="submit" class="btn btn-primary">
+          Save all
+        </button>
+      </div>
+    </div>
+  </div>
+</form>
+
+<%- include('partials/footer') %>

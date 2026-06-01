@@ -1,0 +1,8 @@
+<%- include('partials/header', { active: '', title: 'Error' }) %>
+<div class="surface px-8 py-16 text-center max-w-xl mx-auto mt-8">
+  <p class="font-display text-7xl font-light text-ink-300 mb-4 tabular-nums leading-none"><%= status || 500 %></p>
+  <p class="font-display text-2xl mb-2 text-ink-900"><%= title || 'Something went wrong' %></p>
+  <p class="text-ink-500 text-sm mb-6"><%= message %></p>
+  <a href="/app" class="btn btn-secondary btn-sm">← back home</a>
+</div>
+<%- include('partials/footer') %>

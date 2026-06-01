@@ -1,0 +1,31 @@
+{
+  "name": "ghl-sms-bot",
+  "version": "1.0.0",
+  "description": "AI SMS coach for a 6-month GHL pipeline. Includes admin UI.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "NODE_ENV=development node server.js",
+    "trigger": "node -e \"require('dotenv').config(); require('./scheduler').runOnce().then(r=>console.log(JSON.stringify(r,null,2)))\""
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.30.0",
+    "@sentry/node": "^8.30.0",
+    "@supabase/supabase-js": "^2.45.0",
+    "dotenv": "^16.4.5",
+    "ejs": "^3.1.10",
+    "express": "^4.21.0",
+    "node-cron": "^3.0.3",
+    "p-retry": "^6.2.0",
+    "pg": "^8.20.0",
+    "pino": "^9.4.0",
+    "pino-http": "^10.3.0",
+    "twilio": "^5.3.0"
+  },
+  "devDependencies": {
+    "pino-pretty": "^11.2.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

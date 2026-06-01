@@ -1,0 +1,46 @@
+<% if (messages.length === 0) { %>
+  <div class="py-12 text-center text-ink-400 text-sm">No messages yet.</div>
+<% } else { %>
+  <div class="space-y-3">
+    <% let lastDate = null; %>
+    <% messages.forEach(m => { %>
+      <% const d = new Date(m.sent_at); const dayKey = d.toDateString(); %>
+      <% if (dayKey !== lastDate) { lastDate = dayKey; %>
+        <div class="flex items-center gap-3 pt-1">
+          <span class="h-px flex-1 bg-ink-100"></span>
+          <span class="label-mono text-ink-400"><%= d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) %></span>
+          <span class="h-px flex-1 bg-ink-100"></span>
+        </div>
+      <% } %>
+      <% if (m.boundary) { %>
+        <div id="msg-<%= m.id || m.sent_at %>" class="flex items-center gap-3 py-1">
+          <span class="h-px flex-1 bg-moss-200"></span>
+          <span class="label-mono text-moss-800">
+            ✓ <%= m.boundary %> · <%= d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) %>
+          </span>
+          <span class="h-px flex-1 bg-moss-200"></span>
+        </div>
+      <% } else { %>
+        <div id="msg-<%= m.id || m.sent_at %>" class="flex <%= m.direction === 'in' ? 'justify-start' : 'justify-end' %>">
+          <div class="max-w-[82%] <%= m.direction === 'in' ? 'bubble-in' : 'bubble-out' %> rounded-2xl <%= m.direction === 'in' ? 'rounded-tl-md' : 'rounded-tr-md' %> px-4 py-2.5">
+            <p class="text-ink-900 leading-relaxed whitespace-pre-wrap text-sm"><%= m.body %></p>
+            <div class="flex items-center gap-1.5 mt-1.5 text-[10px] font-mono text-ink-400">
+              <span><%= d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) %></span>
+              <% if (m.week_number) { %>
+                <span>·</span>
+                <span>scheduled · week <%= m.week_number %></span>
+              <% } %>
+              <% if (m.simulated_week) { %>
+                <span>·</span>
+                <span>simulated · week <%= m.simulated_week %></span>
+              <% } else if (m.manual) { %>
+                <span>·</span>
+                <span>sent by you</span>
+              <% } %>
+            </div>
+          </div>
+        </div>
+      <% } %>
+    <% }) %>
+  </div>
+<% } %>

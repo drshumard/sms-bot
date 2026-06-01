@@ -1,0 +1,49 @@
+<% if (typeof error !== 'undefined' && error) { %>
+  <div class="surface mt-3 p-4 border-rust-600/30">
+    <p class="label-mono text-rust-600 mb-1">Error</p>
+    <p class="text-sm text-ink-700"><%= error %></p>
+  </div>
+<% } else if (typeof draft !== 'undefined') { %>
+  <% const wantedToEscalate = typeof escalated !== 'undefined' && escalated; %>
+  <% const isSimulated = typeof simulatedWeek !== 'undefined' && simulatedWeek; %>
+  <div class="surface mt-3 p-4 fade-in <%= wantedToEscalate ? 'border-rust-600/35' : 'border-moss-700/25' %>">
+    <% if (wantedToEscalate) { %>
+      <p class="label-mono text-rust-600 mb-1">⚠ AI flagged for escalation</p>
+      <% if (typeof escalationReason !== 'undefined' && escalationReason) { %>
+        <p class="text-xs text-ink-600 italic mb-1">Reason: <%= escalationReason %></p>
+      <% } %>
+      <p class="text-xs text-ink-500 mb-3">The [ESCALATE] control token has been removed from the draft below. Sending this here will not trigger the escalation flow — it's just an SMS.</p>
+    <% } else if (isSimulated) { %>
+      <p class="label-mono text-moss-800 mb-1">Simulated week <%= simulatedWeek %> check-in · not sent yet</p>
+      <p class="text-xs text-ink-500 mb-3">Out-of-band — will not count as the real scheduled week <%= simulatedWeek %>.</p>
+    <% } else { %>
+      <p class="label-mono text-moss-800 mb-3">Draft · not sent yet</p>
+    <% } %>
+    <% if (draft) { %>
+      <p class="text-ink-900 leading-relaxed mb-4 whitespace-pre-wrap text-sm"><%= draft %></p>
+      <div class="flex gap-2">
+        <button
+          type="button"
+          hx-post="<%= isSimulated ? `/app/contacts/${contactId}/simulate-checkin/send` : `/app/contacts/${contactId}/messages` %>"
+          hx-vals='<%= JSON.stringify(isSimulated ? { week: simulatedWeek } : { body: draft }) %>'
+          hx-target="#conversation"
+          hx-swap="innerHTML"
+          hx-on::after-request="document.getElementById('preview').innerHTML=''; const c=document.getElementById('composer'); if(c) c.value='';"
+          class="btn <%= wantedToEscalate ? 'btn-danger' : 'btn-primary' %> btn-sm">
+          <%= wantedToEscalate ? 'Send anyway' : (isSimulated ? `Send simulated week ${simulatedWeek}` : 'Send this') %>
+        </button>
+        <button
+          type="button"
+          onclick="document.getElementById('preview').innerHTML=''"
+          class="btn btn-secondary btn-sm">
+          Discard
+        </button>
+      </div>
+    <% } else { %>
+      <p class="text-xs text-ink-500 italic">AI returned an escalation with no body to fall back on. Use the Pause/Resume controls and handle in Slack instead.</p>
+      <button type="button" onclick="document.getElementById('preview').innerHTML=''" class="btn btn-secondary btn-sm mt-3">
+        Dismiss
+      </button>
+    <% } %>
+  </div>
+<% } %>

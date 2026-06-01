@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= typeof title !== 'undefined' ? title : 'Coach' %></title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT@9..144,300..700,30..100&family=IBM+Plex+Sans:wght@300;400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/htmx.org@2.0.3" crossorigin="anonymous"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['Fraunces', 'ui-serif', 'Georgia', 'serif'],
+            sans: ['"IBM Plex Sans"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+            mono: ['"IBM Plex Mono"', 'ui-monospace', 'monospace']
+          },
+          colors: {
+            paper:    '#fbf8f1',
+            cream:    '#f5f0e3',
+            ink:      { 900: '#1c1714', 800: '#2e2620', 600: '#5b4f45', 500: '#7a6d61', 400: '#9c8f82', 200: '#d8cfc0', 100: '#ebe3d4' },
+            moss:     { 900: '#1d3327', 800: '#2a4b3a', 700: '#385f4b', 500: '#6f8a7c', 200: '#c1cfc6', 100: '#dde6df' },
+            rust:     { 600: '#a64a25', 700: '#8b3d1f' }
+          },
+          letterSpacing: { tightest: '-0.04em' },
+          boxShadow: {
+            'glass':       '0 1px 0 rgba(255,255,255,0.6) inset, 0 1px 2px rgba(28,23,20,0.04), 0 4px 16px rgba(28,23,20,0.04)',
+            'glass-lg':    '0 1px 0 rgba(255,255,255,0.7) inset, 0 1px 3px rgba(28,23,20,0.05), 0 8px 28px rgba(28,23,20,0.06)',
+            'focus-moss':  '0 0 0 3px rgba(56,95,75,0.18)'
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* ── Foundation ──────────────────────────────────────────────────── */
+    body { font-feature-settings: "ss01", "cv11"; -webkit-font-smoothing: antialiased; }
+    .font-display { font-optical-sizing: auto; font-variation-settings: "SOFT" 50; }
+
+    /* Slightly darker base so glass surfaces and inputs read with more
+       contrast. We tint the body rather than swap the Tailwind `paper` token
+       so the rest of the palette (pills, etc.) stays intact. */
+    body { background-color: #efe8d6; }
+
+    /* Ambient atmosphere — soft moss & cream blooms behind everything,
+       gives depth without distraction. Pure decorative. */
+    body::before {
+      content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+      background:
+        radial-gradient(ellipse 60% 50% at 12% 0%, rgba(56,95,75,0.10), transparent 60%),
+        radial-gradient(ellipse 50% 40% at 100% 30%, rgba(166,74,37,0.05), transparent 65%),
+        radial-gradient(ellipse 70% 60% at 50% 110%, rgba(56,95,75,0.07), transparent 70%);
+    }
+
+    /* ── Surfaces ────────────────────────────────────────────────────── */
+    .surface {
+      background: rgba(255,253,247,0.72);
+      backdrop-filter: blur(20px) saturate(140%);
+      -webkit-backdrop-filter: blur(20px) saturate(140%);
+      border: 1px solid rgba(28,23,20,0.06);
+      box-shadow: 0 1px 0 rgba(255,255,255,0.6) inset, 0 1px 2px rgba(28,23,20,0.04), 0 4px 16px rgba(28,23,20,0.04);
+      border-radius: 14px;
+    }
+    .surface-flush {
+      background: rgba(255,253,247,0.55);
+      backdrop-filter: blur(14px) saturate(140%);
+      -webkit-backdrop-filter: blur(14px) saturate(140%);
+      border: 1px solid rgba(28,23,20,0.05);
+      border-radius: 12px;
+    }
+    .surface-elevated {
+      background: rgba(255,254,250,0.85);
+      backdrop-filter: blur(28px) saturate(160%);
+      -webkit-backdrop-filter: blur(28px) saturate(160%);
+      border: 1px solid rgba(28,23,20,0.07);
+      box-shadow: 0 1px 0 rgba(255,255,255,0.7) inset, 0 1px 3px rgba(28,23,20,0.05), 0 12px 36px rgba(28,23,20,0.07);
+      border-radius: 16px;
+    }
+    .divide-hairline > * + * { border-top: 1px solid rgba(28,23,20,0.06); }
+
+    /* ── Inputs ──────────────────────────────────────────────────────── */
+    .input, .textarea {
+      width: 100%;
+      background: #f1ead8;
+      border: 1px solid rgba(28,23,20,0.14);
+      border-radius: 9px;
+      padding: 0.55rem 0.75rem;
+      font-size: 0.875rem;
+      color: #1c1714;
+      transition: border-color .15s ease, box-shadow .15s ease, background .15s ease;
+    }
+    .input:focus, .textarea:focus {
+      outline: none;
+      border-color: rgba(56,95,75,0.55);
+      box-shadow: 0 0 0 3px rgba(56,95,75,0.16);
+      background: #f8f3e3;
+    }
+    .input::placeholder, .textarea::placeholder { color: #9c8f82; }
+    .textarea { resize: vertical; line-height: 1.55; }
+    .input-mono { font-family: 'IBM Plex Mono', monospace; font-size: 0.8125rem; }
+
+    /* ── Buttons ─────────────────────────────────────────────────────── */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem;
+      padding: 0.5rem 0.95rem;
+      font-family: 'IBM Plex Sans', sans-serif;
+      font-size: 0.8125rem; font-weight: 500;
+      border-radius: 9px;
+      border: 1px solid transparent;
+      transition: background .15s ease, border-color .15s ease, color .15s ease, box-shadow .15s ease, transform .05s ease;
+      cursor: pointer; text-decoration: none; line-height: 1;
+      white-space: nowrap;
+    }
+    .btn:active { transform: translateY(0.5px); }
+    .btn-primary {
+      background: linear-gradient(180deg, #2a4b3a 0%, #1d3327 100%);
+      color: #fbf8f1;
+      box-shadow: 0 1px 0 rgba(255,255,255,0.18) inset, 0 1px 2px rgba(28,23,20,0.18), 0 4px 12px rgba(29,51,39,0.18);
+    }
+    .btn-primary:hover { background: linear-gradient(180deg, #345d48 0%, #233e2f 100%); }
+    .btn-secondary {
+      background: rgba(255,253,247,0.7);
+      color: #2e2620;
+      border-color: rgba(28,23,20,0.12);
+      box-shadow: 0 1px 0 rgba(255,255,255,0.6) inset, 0 1px 2px rgba(28,23,20,0.04);
+    }
+    .btn-secondary:hover { border-color: rgba(56,95,75,0.5); color: #1d3327; }
+    .btn-ghost {
+      background: transparent; color: #5b4f45;
+    }
+    .btn-ghost:hover { background: rgba(28,23,20,0.045); color: #1c1714; }
+    .btn-danger {
+      background: linear-gradient(180deg, #b85730 0%, #8b3d1f 100%);
+      color: #fbf8f1;
+      box-shadow: 0 1px 0 rgba(255,255,255,0.15) inset, 0 1px 2px rgba(166,74,37,0.2), 0 4px 12px rgba(166,74,37,0.18);
+    }
+    .btn-danger:hover { background: linear-gradient(180deg, #c2603a 0%, #964428 100%); }
+    .btn-sm { padding: 0.32rem 0.7rem; font-size: 0.75rem; border-radius: 7px; }
+
+    /* ── Page chrome ─────────────────────────────────────────────────── */
+    .eyebrow {
+      font-family: 'IBM Plex Mono', monospace; font-size: 10px;
+      text-transform: uppercase; letter-spacing: 0.18em;
+      color: #7a6d61;
+    }
+    .label-mono {
+      font-family: 'IBM Plex Mono', monospace; font-size: 10px;
+      text-transform: uppercase; letter-spacing: 0.14em;
+      color: #9c8f82;
+    }
+    .h-page {
+      font-family: 'Fraunces', serif; font-weight: 300;
+      letter-spacing: -0.04em; line-height: 1.05;
+      font-size: clamp(1.875rem, 4vw, 2.5rem);
+    }
+    .h-section {
+      font-family: 'Fraunces', serif; font-weight: 400;
+      font-size: 1.15rem; letter-spacing: -0.01em;
+      color: #1c1714;
+    }
+
+    /* ── Status pills ────────────────────────────────────────────────── */
+    .pill {
+      display: inline-flex; align-items: center; gap: 0.4em;
+      padding: 0.2em 0.7em; border-radius: 999px;
+      font-family: 'IBM Plex Mono', monospace; font-size: 10px;
+      text-transform: uppercase; letter-spacing: 0.12em;
+      border: 1px solid transparent;
+    }
+    .pill::before { content: ''; width: 0.42em; height: 0.42em; border-radius: 999px; background: currentColor; opacity: 0.85; }
+    .pill-active   { background: rgba(56,95,75,0.10);  color: #2a4b3a; border-color: rgba(56,95,75,0.25); }
+    .pill-paused   { background: rgba(122,109,97,0.10); color: #7a6d61; border-color: rgba(122,109,97,0.25); }
+    .pill-opted_out{ background: rgba(166,74,37,0.10); color: #a64a25; border-color: rgba(166,74,37,0.25); }
+    .pill-completed{ background: rgba(156,143,130,0.10); color: #9c8f82; border-color: rgba(156,143,130,0.25); }
+
+    /* ── Conversation bubbles ────────────────────────────────────────── */
+    .bubble-in  { background: rgba(56,95,75,0.06); border: 1px solid rgba(56,95,75,0.14); }
+    .bubble-out { background: rgba(255,254,250,0.85); border: 1px solid rgba(28,23,20,0.08); box-shadow: 0 1px 2px rgba(28,23,20,0.04); }
+
+    /* ── Animations ──────────────────────────────────────────────────── */
+    [hx-swap-oob], .fade-in { animation: fadeIn .25s ease-out both; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(2px); } to { opacity: 1; transform: none; } }
+    .htmx-indicator { opacity: 0; transition: opacity .2s; }
+    .htmx-request .htmx-indicator { opacity: 1; }
+
+    /* ── Top nav ─────────────────────────────────────────────────────── */
+    .nav-pill {
+      position: relative; padding: 0.42rem 0.85rem; border-radius: 8px;
+      font-size: 0.8125rem; font-weight: 500; color: #5b4f45;
+      transition: background .15s ease, color .15s ease;
+    }
+    .nav-pill:hover { background: rgba(28,23,20,0.045); color: #1c1714; }
+    .nav-pill-active {
+      background: rgba(56,95,75,0.10); color: #1d3327;
+    }
+
+    /* Scrollbars */
+    ::-webkit-scrollbar { width: 10px; height: 10px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(28,23,20,0.12); border-radius: 999px; border: 2px solid transparent; background-clip: padding-box; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(28,23,20,0.22); border: 2px solid transparent; background-clip: padding-box; }
+  </style>
+</head>
+<body class="bg-paper text-ink-900 font-sans antialiased min-h-screen">
+  <header class="sticky top-0 z-30">
+    <div class="surface-flush mx-3 sm:mx-4 mt-3 rounded-2xl">
+      <div class="px-3 sm:px-5 h-14 flex items-center justify-between gap-4">
+        <a href="/app" class="font-display text-2xl font-medium tracking-tightest leading-none shrink-0 flex items-baseline">
+          <span class="text-moss-800">coach</span><span class="text-ink-400">.</span>
+        </a>
+        <nav class="flex items-center gap-1 text-sm overflow-x-auto">
+          <a href="/app" class="nav-pill <%= active === 'dashboard' ? 'nav-pill-active' : '' %>">Today</a>
+          <a href="/app/contacts" class="nav-pill <%= active === 'contacts' ? 'nav-pill-active' : '' %>">Participants</a>
+          <a href="/app/settings" class="nav-pill <%= active === 'settings' ? 'nav-pill-active' : '' %>">Settings</a>
+        </nav>
+      </div>
+    </div>
+  </header>
+  <main class="w-full px-4 sm:px-6 lg:px-8 py-8 sm:py-10">

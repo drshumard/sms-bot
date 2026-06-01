@@ -1,0 +1,85 @@
+<%- include('partials/header', { active: 'dashboard', title: 'Today · coach' }) %>
+
+<div class="mb-8 flex flex-wrap items-end justify-between gap-4">
+  <div>
+    <p class="eyebrow mb-2"><%= todayLabel %></p>
+    <h1 class="h-page max-w-3xl">
+      <%= stats.sending_today > 0
+          ? `${stats.sending_today} ${stats.sending_today === 1 ? 'message' : 'messages'} going out today.`
+          : 'Nothing scheduled to send today.' %>
+    </h1>
+  </div>
+</div>
+
+<div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-10">
+  <% [
+    ['Active',         stats.active,         false],
+    ['Sending today',  stats.sending_today,  true],
+    ['Sent today',     stats.sent_today,     false],
+    ['Inbound · 24h',  stats.inbound_24h,    false]
+  ].forEach(([label, value, accent]) => { %>
+    <div class="surface px-5 py-5 relative overflow-hidden">
+      <% if (accent) { %>
+        <div class="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-moss-700 via-moss-500 to-moss-200"></div>
+      <% } %>
+      <p class="label-mono mb-2"><%= label %></p>
+      <p class="font-display text-3xl sm:text-4xl font-light text-ink-900 tabular-nums leading-none"><%= value %></p>
+    </div>
+  <% }) %>
+</div>
+
+<div class="grid lg:grid-cols-2 gap-5">
+  <section class="surface px-5 sm:px-6 py-5">
+    <div class="flex items-baseline justify-between mb-4">
+      <h2 class="h-section">Going out today</h2>
+      <% if (dueToday.length > 0) { %>
+        <span class="label-mono"><%= dueToday.length %> queued</span>
+      <% } %>
+    </div>
+    <% if (dueToday.length === 0) { %>
+      <p class="text-ink-500 text-sm">No participants are scheduled to receive a message today.</p>
+    <% } else { %>
+      <div class="divide-hairline">
+        <% dueToday.forEach(c => { %>
+          <a href="/app/contacts/<%= encodeURIComponent(c.id) %>" class="flex items-center justify-between py-2.5 px-2 -mx-2 hover:bg-ink-100/40 rounded-lg transition-colors">
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="font-mono text-[11px] text-ink-400 w-10 tabular-nums shrink-0">W<%= String(c.week_number).padStart(2, '0') %></span>
+              <% const cName = [c.first_name, c.last_name].filter(Boolean).join(' '); %>
+              <span class="font-medium truncate text-sm"><%= cName || c.phone %></span>
+              <% if (cName) { %><span class="font-mono text-[11px] text-ink-400 truncate"><%= c.phone %></span><% } %>
+            </div>
+            <span class="font-mono text-[11px] text-ink-500 shrink-0">day <%= c.days_since_start + 1 %></span>
+          </a>
+        <% }) %>
+      </div>
+    <% } %>
+  </section>
+
+  <section class="surface px-5 sm:px-6 py-5">
+    <div class="flex items-baseline justify-between mb-4">
+      <h2 class="h-section">Recent replies</h2>
+      <span class="label-mono">last 24h</span>
+    </div>
+    <% if (recentInbound.length === 0) { %>
+      <p class="text-ink-500 text-sm">Nothing in the last 24 hours.</p>
+    <% } else { %>
+      <ul class="space-y-3">
+        <% recentInbound.forEach(m => { %>
+          <li>
+            <a href="/app/contacts/<%= encodeURIComponent(m.contact_id) %>"
+               class="block group surface-flush px-4 py-3 hover:border-moss-700/30 transition-colors">
+              <div class="flex items-baseline justify-between mb-1.5">
+                <% const mName = [m.first_name, m.last_name].filter(Boolean).join(' '); %>
+                <span class="font-medium text-sm group-hover:text-moss-800 transition-colors"><%= mName || m.phone %></span>
+                <span class="font-mono text-[11px] text-ink-400"><%= m.relative %></span>
+              </div>
+              <p class="text-ink-700 text-sm leading-relaxed line-clamp-2"><%= m.body %></p>
+            </a>
+          </li>
+        <% }) %>
+      </ul>
+    <% } %>
+  </section>
+</div>
+
+<%- include('partials/footer') %>
