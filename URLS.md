@@ -7,7 +7,7 @@ Anywhere you see `<HOST>` below, replace with your public host. No trailing slas
 | Environment | `<HOST>` value |
 |-------------|----------------|
 | Dev (current) | `https://moriah-unenvied-carrol.ngrok-free.dev` |
-| Production    | `https://your-prod-domain.com` (whatever you deploy to) |
+| Production    | `https://sms.drshumard.com` |
 
 ---
 
@@ -61,6 +61,31 @@ Body fields the app reads (snake_case or camelCase — both work):
 The welcome message for the supplied program is sent immediately on **first** enrollment (subsequent webhooks for the same `id` are treated as updates and don't re-welcome).
 
 If wrong, no new participants ever land in the database.
+
+---
+
+## Slack — the URLs at a glance
+
+The app has **two** Slack-facing URLs. Both must point at `<HOST>`:
+
+| Slack feature | Setting | Value |
+|---------------|---------|-------|
+| Event Subscriptions (§4) | Request URL | `<HOST>/webhooks/slack/events` |
+| Interactivity & Shortcuts (§5) | Request URL | `<HOST>/webhooks/slack/interactivity` |
+
+There is **no** slash command and **no** OAuth redirect URL to change — it's a single-workspace install (see §6).
+
+**Fastest way to change both at once — the App Manifest.** api.slack.com/apps → **AI Chat Bot** → **Features → App Manifest**. Edit these two keys, then **Save Changes** (Slack re-verifies the events URL on save — watch for the green ✓):
+
+```yaml
+settings:
+  event_subscriptions:
+    request_url: https://sms.drshumard.com/webhooks/slack/events
+  interactivity:
+    request_url: https://sms.drshumard.com/webhooks/slack/interactivity
+```
+
+Prefer clicking through the UI? Sections 4 and 5 below are the same two URLs, one page each.
 
 ---
 
@@ -181,8 +206,9 @@ These live in Supabase, not in the file system, so they don't get redeployed whe
 - [ ] Run all pending migrations (`migrations/001_init.sql` → `migrations/010_slack_thread_closed.sql`) on the prod Supabase
 - [ ] Twilio: change inbound SMS webhook on the prod phone number
 - [ ] GHL: update the enrollment webhook URL in the relevant workflow
-- [ ] Slack app — Event Subscriptions: change Request URL, confirm green ✓ Verified
-- [ ] Slack app — Interactivity & Shortcuts: change Request URL
+- [ ] Slack — both Request URLs (fastest: edit the **App Manifest** once — see "Slack — the URLs at a glance"):
+  - [ ] Event Subscriptions: change Request URL, confirm green ✓ Verified
+  - [ ] Interactivity & Shortcuts: change Request URL
 - [ ] Cancellations webhook: update the URL in your EHR/ops tool that sends cancellation emails
 - [ ] (Optional) Supabase pg_cron: re-create the cron job pointing at the prod host
 - [ ] Test end-to-end: enrol a contact via GHL → text the Twilio number → trigger an escalation keyword → verify Slack message appears with buttons → click a button → verify thread updates and contact status flips
