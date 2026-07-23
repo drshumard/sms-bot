@@ -41,7 +41,10 @@ Fill in `.env`. The variables that matter most:
 - `TWILIO_ACCOUNT_SID` + `TWILIO_AUTH_TOKEN` + `TWILIO_FROM_NUMBER`
 - `GHL_WEBHOOK_SECRET` — any long random string; you'll put the same value in GHL
 - `ADMIN_KEY` — protects `/jobs/send-due`
-- **`UI_PASSWORD`** — your password for the admin UI. Browser will prompt for it once and remember.
+- **Clerk** — auth for the admin UI. Create a free app at [dashboard.clerk.com](https://dashboard.clerk.com), then set:
+  - `CLERK_PUBLISHABLE_KEY` + `CLERK_SECRET_KEY` (Dashboard → API Keys)
+  - `CLERK_SIGN_IN_URL` — your hosted sign-in page (Dashboard → Account Portal), e.g. `https://accounts.<app>.clerk.accounts.dev/sign-in`
+  - `CLERK_ALLOWED_EMAILS` *(optional)* — comma-separated email allowlist. Lock down public sign-ups in the Clerk dashboard so only invited users can authenticate.
 - `PROGRAM_CONTEXT` — the prompt that defines the coach's voice and program. Single biggest content lever.
 - `PUBLIC_BASE_URL` — your real public host (needed for Twilio signature verification)
 
@@ -55,7 +58,7 @@ npm start
 # [scheduler] in-process cron registered expr:0 14 * * *
 ```
 
-Open `http://localhost:3000/app` — browser prompts for password (any username, password is `UI_PASSWORD`).
+Open `http://localhost:3000/app` — you're redirected to Clerk to sign in, then bounced back into the UI.
 
 ### 4. Wire up GHL
 
@@ -118,7 +121,7 @@ ghl-sms-bot/
 │   ├── logger.js              # pino + secret redaction
 │   └── twilio-client.js       # Twilio wrapper: retries + signature verify
 ├── ui/
-│   ├── routes.js              # all /app/* routes, basic auth
+│   ├── routes.js              # all /app/* routes, Clerk auth
 │   └── views/
 │       ├── partials/header.ejs, footer.ejs
 │       ├── fragments/conversation.ejs, preview.ejs
@@ -135,7 +138,7 @@ ghl-sms-bot/
 
 Railway or Render. Either:
 1. Connect the repo
-2. Set all env vars (Supabase, Twilio, Anthropic, UI_PASSWORD, PROGRAM_CONTEXT, etc.)
+2. Set all env vars (Supabase, Twilio, Anthropic, Clerk keys, PROGRAM_CONTEXT, etc.)
 3. Run command: `npm start`
 4. Done
 
@@ -143,7 +146,7 @@ The UI is part of the same process — no separate frontend deploy. The browser 
 
 ## What's intentionally not built
 
-- **Multiple admin users** — Basic Auth with a single password. If you need to add a coach, switch to Supabase Auth with an email allowlist. ~1 hour of work.
+- **Self-serve user management** — auth is Clerk. To add a coach, invite them in the Clerk dashboard (and add their email to `CLERK_ALLOWED_EMAILS` if you set that allowlist). No code change needed.
 - **Approval queue** — every scheduled send goes out automatically. If you want to review each one first, add a `draft_messages` table and a `/app/queue` page.
 - **Analytics** — no graphs, no funnel charts. The numbers are in Supabase, query them when you need them.
 - **Real-time push** — UI polls every 5s. Fine for one user, swap to Supabase Realtime if you ever add coaches and want them to see each other's activity.

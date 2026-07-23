@@ -104,7 +104,9 @@ Lock it down:
 chmod 600 /opt/ghl-sms-bot/.env
 ```
 
-Everything else (Supabase, Twilio, Anthropic, `UI_PASSWORD`, `ADMIN_KEY`, `GHL_WEBHOOK_SECRET`, `PROGRAM_CONTEXT`, ...) carries over from your local `.env` unchanged unless you're using a separate prod Supabase project (then update `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY`). See `URLS.md`.
+Everything else (Supabase, Twilio, Anthropic, Clerk keys, `ADMIN_KEY`, `GHL_WEBHOOK_SECRET`, `PROGRAM_CONTEXT`, ...) carries over from your local `.env` unchanged unless you're using a separate prod Supabase project (then update `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY`). See `URLS.md`.
+
+> Clerk note: production keys differ from dev. In the Clerk dashboard create/promote a **production instance**, add your domain (`sms.drshumard.com`), set the DNS records Clerk gives you so the session cookie is shared between the Account Portal and the app, then use the production `CLERK_PUBLISHABLE_KEY` / `CLERK_SECRET_KEY` / `CLERK_SIGN_IN_URL` here.
 
 ### A6. First install + start under PM2
 
@@ -172,7 +174,7 @@ All external URLs (Twilio, GHL, **Slack ×2**, cancellations, optional pg_cron) 
 
 ### A10. End-to-end smoke test
 
-- `https://sms.drshumard.com/app` → admin UI prompts for `UI_PASSWORD`.
+- `https://sms.drshumard.com/app` → redirects to Clerk sign-in, then back into the admin UI.
 - Enroll a test contact via the GHL webhook → it appears in the UI.
 - Text the Twilio number → reply logs in the conversation.
 - Trigger an escalation keyword → Slack message with buttons appears → click one → thread + contact status update.

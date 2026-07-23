@@ -215,6 +215,11 @@
           <a href="/app" class="nav-pill <%= active === 'dashboard' ? 'nav-pill-active' : '' %>">Today</a>
           <a href="/app/contacts" class="nav-pill <%= active === 'contacts' ? 'nav-pill-active' : '' %>">Participants</a>
           <a href="/app/settings" class="nav-pill <%= active === 'settings' ? 'nav-pill-active' : '' %>">Settings</a>
+          <% if (typeof user !== 'undefined' && user) { %>
+            <span class="mx-1 text-ink-200">·</span>
+            <span class="hidden sm:inline text-ink-500 text-xs px-1" title="<%= user.email %>"><%= user.email %></span>
+            <a href="/app/sign-out" class="nav-pill">Sign out</a>
+          <% } %>
         </nav>
       </div>
     </div>

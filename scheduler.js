@@ -39,7 +39,20 @@ async function processOne(contact, lastWeek, settingsCache) {
 
   const history = await db.getRecentMessages(contact.id, 30);
   const aiHistory = db.trimHistoryForAi(history);
-  const body = await ai.generateOutbound(contact, contact.week_number, aiHistory);
+  let body = await ai.generateOutbound(contact, contact.week_number, aiHistory);
+
+  // The outbound prompt shares the system prompt with the reply path, so the
+  // model can emit an [ESCALATE] token here too. The token must never reach a
+  // participant: strip it, and skip the send entirely if nothing safe remains.
+  const esc = ai.splitEscalation(body);
+  if (esc.escalated) {
+    logger.warn(
+      { contactId: contact.id, week: contact.week_number, reason: esc.reason },
+      '[scheduler] outbound contained [ESCALATE] — stripped before send; review this contact'
+    );
+    body = esc.visibleText;
+    if (!body) return { outcome: 'skipped' };
+  }
 
   const sent = await sendSms({
     to: contact.phone,

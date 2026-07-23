@@ -122,6 +122,23 @@ function extractText(response) {
   return block.text.trim().replace(/^["']|["']$/g, '');
 }
 
+// The system prompt tells the model to mark replies it shouldn't handle alone
+// with an [ESCALATE] token at the START of the reply — but in practice the
+// model sometimes writes a normal reply and puts the token mid- or end-of-text
+// (real leaks: 2026-07-14, -17, -21). So treat the token ANYWHERE as an
+// escalation. `visibleText` is the reply with every token line removed — the
+// only part that may ever be shown to a participant.
+function splitEscalation(text) {
+  const m = (text || '').match(/\[ESCALATE\]\s*([^\n]*)/i);
+  if (!m) return { escalated: false, reason: null, visibleText: text };
+  const reason = (m[1] || '').trim() || 'AI flagged for human review';
+  const visibleText = text
+    .replace(/[ \t]*\[ESCALATE\][^\n]*/gi, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+  return { escalated: true, reason, visibleText };
+}
+
 // ---------------------------------------------------------------------------
 // Available models — fetched live from Anthropic so the dropdown reflects
 // whatever the account has access to. Cached for 10 minutes (model list
@@ -171,4 +188,4 @@ async function listModels() {
   }
 }
 
-module.exports = { generateOutbound, generateReply, listModels };
+module.exports = { generateOutbound, generateReply, listModels, splitEscalation };

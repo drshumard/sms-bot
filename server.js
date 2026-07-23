@@ -20,6 +20,7 @@ const settings = require('./settings');
 const slack = require('./lib/slack');
 const { sendSms, verifySignature: verifyTwilio } = require('./lib/twilio-client');
 const { runOnce, startInProcessCron } = require('./scheduler');
+const { clerkMiddleware } = require('@clerk/express');
 
 const app = express();
 
@@ -278,7 +279,10 @@ app.get('/healthz', async (req, res) => {
 // ============================================================
 // Admin UI
 // ============================================================
-app.use('/app', require('./ui/routes'));
+// clerkMiddleware attaches auth context (req.auth) from the session cookie /
+// Authorization header. Scoped to /app only — webhooks and /jobs keep their own
+// header-secret guards and must not depend on Clerk being reachable.
+app.use('/app', clerkMiddleware(), require('./ui/routes'));
 
 // ============================================================
 // GHL enrollment webhook
@@ -596,20 +600,19 @@ async function processInboundReply(contact, fromNumber) {
   const aiHistory = db.trimHistoryForAi(history);
   const reply = await ai.generateReply(contact, aiHistory);
 
-  // AI self-escalation: a reply starting with [ESCALATE] is a signal that the
-  // model didn't want to handle this on its own. Strip the token, send the
+  // AI self-escalation: an [ESCALATE] token anywhere in the reply is a signal
+  // that the model didn't want to handle this on its own (it's told to put it
+  // first, but sometimes appends it). Never send the raw reply — send the
   // operator-defined fallback instead, and ping Slack with what Claude would
   // have said.
-  const escMatch = reply.match(/^\s*\[ESCALATE\]\s*(.*)$/is);
-  if (escMatch) {
+  const esc = ai.splitEscalation(reply);
+  if (esc.escalated) {
     const s = await settings.getAll();
-    const reasonLine = (escMatch[1] || '').split('\n')[0].trim() || 'AI flagged for human review';
-    const stripped = (escMatch[1] || '').trim();
     await handleEscalation({
       contact,
       inboundBody: history.filter(m => m.direction === 'in').slice(-1)[0]?.body || '',
-      aiReply: stripped,
-      reason: `AI self-escalation: ${reasonLine}`,
+      aiReply: esc.visibleText,
+      reason: `AI self-escalation: ${esc.reason}`,
       autoPause: s.auto_pause_on_escalation,
       fallbackReply: renderFallback(s.escalation_fallback_reply, contact),
       alreadyReplied: false,
@@ -953,10 +956,10 @@ app.post('/jobs/send-due', requireAdminKey, async (req, res) => {
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, async () => {
   logger.info({ port: PORT, env: process.env.NODE_ENV }, 'server listening');
-  if (process.env.UI_PASSWORD) {
-    logger.info(`admin UI: http://localhost:${PORT}/app`);
+  if (process.env.CLERK_SECRET_KEY) {
+    logger.info(`admin UI: http://localhost:${PORT}/app (Clerk auth)`);
   } else {
-    logger.warn('UI_PASSWORD not set — admin UI will refuse all requests');
+    logger.warn('CLERK_SECRET_KEY not set — admin UI will refuse all requests');
   }
   try { await startInProcessCron(); }
   catch (err) { logger.error({ err }, '[startup] cron init failed'); }

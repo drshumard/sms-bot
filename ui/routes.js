@@ -1,6 +1,7 @@
 // ui/routes.js — Express router for all UI pages and HTMX endpoints.
 
 const express = require('express');
+const { getAuth, clerkClient } = require('@clerk/express');
 const db = require('../db');
 const ai = require('../ai');
 const settings = require('../settings');
@@ -10,23 +11,73 @@ const logger = require('../lib/logger');
 
 const router = express.Router();
 
+// Optional defense-in-depth allowlist. Even with Clerk sign-ups locked down in
+// the dashboard, this guarantees only these emails reach the UI. Comma-separated.
+const ALLOWED_EMAILS = (process.env.CLERK_ALLOWED_EMAILS || '')
+  .split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
+
 // ============================================================
-// Basic Auth — single password protects the whole UI
+// Clerk auth — every /app route requires a signed-in user
 // ============================================================
-router.use((req, res, next) => {
-  const expected = process.env.UI_PASSWORD;
-  if (!expected) {
-    return res.status(500).send('UI_PASSWORD not set — admin UI disabled.');
+// Unauthenticated browsers are redirected to Clerk's hosted sign-in page
+// (Account Portal) and bounced back here afterwards. HTMX requests can't follow
+// a normal 3xx (it would swap the login page into a fragment), so we answer
+// those with `HX-Redirect`, which triggers a full-page navigation instead.
+router.use(async (req, res, next) => {
+  if (!process.env.CLERK_SECRET_KEY) {
+    return res.status(500).send('CLERK_SECRET_KEY not set — admin UI disabled.');
   }
-  const auth = req.headers.authorization;
-  if (auth && auth.startsWith('Basic ')) {
-    const decoded = Buffer.from(auth.slice(6), 'base64').toString('utf8');
-    const idx = decoded.indexOf(':');
-    const pass = idx >= 0 ? decoded.slice(idx + 1) : decoded;
-    if (pass === expected) return next();
+
+  const { userId } = getAuth(req);
+
+  if (!userId) {
+    const signInUrl = process.env.CLERK_SIGN_IN_URL;
+    if (!signInUrl) {
+      return res.status(500).send('CLERK_SIGN_IN_URL not set — cannot route to sign-in.');
+    }
+    // Absolute URL of the page being requested, built from the request itself
+    // (trust proxy is on, so protocol/host survive nginx). A relative path here
+    // would make Clerk's Account Portal resolve it against its own domain.
+    const returnTo = `${req.protocol}://${req.get('host')}${req.originalUrl}`;
+    const target = `${signInUrl}?redirect_url=${encodeURIComponent(returnTo)}`;
+    if (req.headers['hx-request']) {
+      res.set('HX-Redirect', target);
+      return res.status(401).end();
+    }
+    return res.redirect(target);
   }
-  res.set('WWW-Authenticate', 'Basic realm="coach"');
-  return res.status(401).send('Authentication required');
+
+  try {
+    const user = await clerkClient.users.getUser(userId);
+    const email = user.primaryEmailAddress?.emailAddress?.toLowerCase() || '';
+
+    if (ALLOWED_EMAILS.length && !ALLOWED_EMAILS.includes(email)) {
+      logger.warn({ userId, email }, 'admin UI: user not in CLERK_ALLOWED_EMAILS');
+      return res.status(403).send('Your account is not authorized for this app.');
+    }
+
+    // Expose identity to views (header shows it + a sign-out link).
+    res.locals.user = {
+      email,
+      name: [user.firstName, user.lastName].filter(Boolean).join(' ') || email
+    };
+    return next();
+  } catch (err) {
+    logger.error({ err, userId }, 'admin UI: failed to load Clerk user');
+    return res.status(500).send('Auth check failed.');
+  }
+});
+
+// Sign out: revoke the Clerk session server-side, then send the browser to the
+// hosted sign-in page. Linked from the header.
+router.get('/sign-out', async (req, res) => {
+  try {
+    const { sessionId } = getAuth(req);
+    if (sessionId) await clerkClient.sessions.revokeSession(sessionId);
+  } catch (err) {
+    logger.warn({ err }, 'sign-out: revokeSession failed (continuing)');
+  }
+  return res.redirect(process.env.CLERK_SIGN_IN_URL || '/app');
 });
 
 // ============================================================
