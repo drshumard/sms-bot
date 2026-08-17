@@ -18,7 +18,7 @@ const db = require('./db');
 const ai = require('./ai');
 const settings = require('./settings');
 const slack = require('./lib/slack');
-const { sendSms, verifySignature: verifyTwilio } = require('./lib/twilio-client');
+const { sendSms, verifySignature: verifyTwilio, isInternationalNumber } = require('./lib/twilio-client');
 const { runOnce, startInProcessCron } = require('./scheduler');
 const { clerkMiddleware } = require('@clerk/express');
 
@@ -596,6 +596,13 @@ function scheduleAiReply(initialContact, fromNumber) {
 }
 
 async function processInboundReply(contact, fromNumber) {
+  // International numbers can text in, but we can never text back (Twilio
+  // 21408) — don't generate a reply that could never be sent.
+  if (isInternationalNumber(contact.phone)) {
+    logger.info({ contactId: contact.id, phone: contact.phone }, '[ai] international number — not replying');
+    return;
+  }
+
   const history = await db.getRecentMessages(contact.id, 30);
   const aiHistory = db.trimHistoryForAi(history);
   const reply = await ai.generateReply(contact, aiHistory);

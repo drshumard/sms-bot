@@ -8,7 +8,7 @@ const cron = require('node-cron');
 const db = require('./db');
 const ai = require('./ai');
 const settings = require('./settings');
-const { sendSms } = require('./lib/twilio-client');
+const { sendSms, isInternationalNumber } = require('./lib/twilio-client');
 const logger = require('./lib/logger');
 
 // Per-program day cap: returns the override for this contact's program if
@@ -23,6 +23,13 @@ function totalDaysForProgram(contact, s) {
 // Process one contact end-to-end. Pure function (no shared state) so it's
 // safe to run N of these in parallel.
 async function processOne(contact, lastWeek, settingsCache) {
+  // International numbers can never be texted (Twilio 21408) — skip before
+  // paying for an AI generation the send would only throw away.
+  if (isInternationalNumber(contact.phone)) {
+    logger.info({ contactId: contact.id, phone: contact.phone }, '[scheduler] international number — skipped');
+    return { outcome: 'skipped' };
+  }
+
   // Per-program cap: e.g., 30DR participants stop receiving check-ins after
   // day 30 even though the global schedule_total_days is 180. The SQL
   // function already filters by global total_days; this is the per-program

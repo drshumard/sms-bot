@@ -6,10 +6,13 @@ const db = require('../db');
 const ai = require('../ai');
 const settings = require('../settings');
 const scheduler = require('../scheduler');
-const { sendSms } = require('../lib/twilio-client');
+const { sendSms, isInternationalNumber } = require('../lib/twilio-client');
 const logger = require('../lib/logger');
 
 const router = express.Router();
+
+// Views render an International pill for contacts that can never be texted.
+router.use((req, res, next) => { res.locals.isIntl = isInternationalNumber; next(); });
 
 // Optional defense-in-depth allowlist. Even with Clerk sign-ups locked down in
 // the dashboard, this guarantees only these emails reach the UI. Comma-separated.

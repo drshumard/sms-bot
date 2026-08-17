@@ -50,6 +50,7 @@
           <span class="sm:col-span-1 font-mono text-[11px] text-ink-700 tabular-nums sm:text-right">day <%= c.day_in_program %></span>
           <span class="sm:col-span-2">
             <span class="pill pill-<%= c.status %>"><%= c.status.replace('_', ' ') %></span>
+            <% if (isIntl(c.phone)) { %><span class="pill pill-intl" title="International number — never texted (US/Canada only)">international</span><% } %>
           </span>
         </a>
       <% }) %>

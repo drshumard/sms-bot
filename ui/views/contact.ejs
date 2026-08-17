@@ -10,6 +10,7 @@
 <div class="surface px-6 py-6 mb-5">
   <div class="flex flex-wrap items-center gap-3 mb-3">
     <span class="pill pill-<%= contact.status %>"><%= contact.status.replace('_', ' ') %></span>
+    <% if (isIntl(contact.phone)) { %><span class="pill pill-intl" title="International number — never texted (US/Canada only)">international</span><% } %>
     <span class="label-mono">
       day <%= contact.day_in_program %> of <%= schedule.totalDays %>
       <% if (contact.day_in_program >= schedule.firstDay) { %>
